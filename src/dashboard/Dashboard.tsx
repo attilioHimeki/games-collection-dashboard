@@ -491,88 +491,86 @@ export function Dashboard() {
 
           <div style={{ height: 14 }} />
 
-          <details
-            style={styles.card}
-            open={foldOpen.moneyPerYear}
-            onToggle={onFoldToggle('moneyPerYear')}
-          >
-            <summary style={styles.summary}>
-              <span style={styles.cardTitle}>Money spent per year</span>
-              <span style={styles.summaryHint}>{foldOpen.moneyPerYear ? 'Hide' : 'Show'}</span>
-            </summary>
-            <div style={styles.chartWrapWide}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={spentPerYear}
-                  margin={{ top: 8, right: 16, left: 0, bottom: 8 }}
-                >
-                  <CartesianGrid stroke="rgba(232, 238, 252, 0.08)" />
-                  <XAxis
-                    dataKey="year"
-                    tick={{ fill: 'rgba(232, 238, 252, 0.75)', fontSize: 12 }}
-                    axisLine={{ stroke: 'rgba(232, 238, 252, 0.18)' }}
-                    tickLine={{ stroke: 'rgba(232, 238, 252, 0.18)' }}
-                  />
-                  <YAxis
-                    tick={{ fill: 'rgba(232, 238, 252, 0.75)', fontSize: 12 }}
-                    axisLine={{ stroke: 'rgba(232, 238, 252, 0.18)' }}
-                    tickLine={{ stroke: 'rgba(232, 238, 252, 0.18)' }}
-                    tickFormatter={(v) => formatMoneyTick(v)}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      background: 'rgba(14, 20, 38, 0.98)',
-                      border: '1px solid rgba(232, 238, 252, 0.15)',
-                      borderRadius: 10,
-                      color: '#e8eefc',
-                    }}
-                    labelStyle={{ color: 'rgba(232, 238, 252, 0.8)' }}
-                    cursor={{ fill: 'rgba(232, 238, 252, 0.06)' }}
-                    formatter={(value, name) => [formatMoney(Number(value)), String(name)]}
-                  />
-                  <Legend
-                    verticalAlign="top"
-                    height={28}
-                    formatter={(value) => (
-                      <span style={{ color: 'rgba(232, 238, 252, 0.82)', fontSize: 12 }}>
-                        {value}
-                      </span>
-                    )}
-                  />
-                  <Bar
-                    dataKey="games"
-                    name="Games"
-                    stackId="spend"
-                    fill="#23d5ab"
-                    radius={[0, 0, 2, 2]}
-                  />
-                  <Bar
-                    dataKey="consoles"
-                    name="Consoles"
-                    stackId="spend"
-                    fill="#ffb454"
-                    radius={[10, 10, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-            <div style={styles.footerTotalRow}>
-              <div style={styles.footerTotalLabel}>Total spent on games (all years)</div>
-              <div style={styles.footerTotalValue}>{formatMoney(totalSpentGamesAllYears)}</div>
-            </div>
-            <div style={styles.footerTotalRow}>
-              <div style={styles.footerTotalLabel}>Total spent on consoles (all years)</div>
-              <div style={styles.footerTotalValue}>{formatMoney(totalSpentConsolesAllYears)}</div>
-            </div>
-            <div style={styles.footerTotalRow}>
-              <div style={styles.footerTotalLabel}>Total spent (all years)</div>
-              <div style={styles.footerTotalValue}>{formatMoney(totalSpentAllYears)}</div>
-            </div>
-          </details>
+          <div className="dashboard-pair-grid">
+            <details
+              style={styles.card}
+              open={foldOpen.moneyPerYear}
+              onToggle={onFoldToggle('moneyPerYear')}
+            >
+              <summary style={styles.summary}>
+                <span style={styles.cardTitle}>Money spent per year</span>
+                <span style={styles.summaryHint}>{foldOpen.moneyPerYear ? 'Hide' : 'Show'}</span>
+              </summary>
+              <div style={styles.chartWrapCompact}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={spentPerYear}
+                    margin={{ top: 8, right: 16, left: 0, bottom: 8 }}
+                  >
+                    <CartesianGrid stroke="rgba(232, 238, 252, 0.08)" />
+                    <XAxis
+                      dataKey="year"
+                      tick={{ fill: 'rgba(232, 238, 252, 0.75)', fontSize: 12 }}
+                      axisLine={{ stroke: 'rgba(232, 238, 252, 0.18)' }}
+                      tickLine={{ stroke: 'rgba(232, 238, 252, 0.18)' }}
+                    />
+                    <YAxis
+                      tick={{ fill: 'rgba(232, 238, 252, 0.75)', fontSize: 12 }}
+                      axisLine={{ stroke: 'rgba(232, 238, 252, 0.18)' }}
+                      tickLine={{ stroke: 'rgba(232, 238, 252, 0.18)' }}
+                      tickFormatter={(v) => formatMoneyTick(v)}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        background: 'rgba(14, 20, 38, 0.98)',
+                        border: '1px solid rgba(232, 238, 252, 0.15)',
+                        borderRadius: 10,
+                        color: '#e8eefc',
+                      }}
+                      labelStyle={{ color: 'rgba(232, 238, 252, 0.8)' }}
+                      cursor={{ fill: 'rgba(232, 238, 252, 0.06)' }}
+                      formatter={(value, name) => [formatMoney(Number(value)), String(name)]}
+                    />
+                    <Legend
+                      verticalAlign="top"
+                      height={28}
+                      formatter={(value) => (
+                        <span style={{ color: 'rgba(232, 238, 252, 0.82)', fontSize: 12 }}>
+                          {value}
+                        </span>
+                      )}
+                    />
+                    <Bar
+                      dataKey="games"
+                      name="Games"
+                      stackId="spend"
+                      fill="#23d5ab"
+                      radius={[0, 0, 2, 2]}
+                    />
+                    <Bar
+                      dataKey="consoles"
+                      name="Consoles"
+                      stackId="spend"
+                      fill="#ffb454"
+                      radius={[10, 10, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <div style={styles.footerTotalRow}>
+                <div style={styles.footerTotalLabel}>Total spent on games (all years)</div>
+                <div style={styles.footerTotalValue}>{formatMoney(totalSpentGamesAllYears)}</div>
+              </div>
+              <div style={styles.footerTotalRow}>
+                <div style={styles.footerTotalLabel}>Total spent on consoles (all years)</div>
+                <div style={styles.footerTotalValue}>{formatMoney(totalSpentConsolesAllYears)}</div>
+              </div>
+              <div style={styles.footerTotalRow}>
+                <div style={styles.footerTotalLabel}>Total spent (all years)</div>
+                <div style={styles.footerTotalValue}>{formatMoney(totalSpentAllYears)}</div>
+              </div>
+            </details>
 
-          <div style={{ height: 14 }} />
-
-          <div style={styles.stack}>
             <details
               style={styles.card}
               open={foldOpen.moneyPerPlatform}
@@ -582,7 +580,7 @@ export function Dashboard() {
                 <span style={styles.cardTitle}>Money spent per platform</span>
                 <span style={styles.summaryHint}>{foldOpen.moneyPerPlatform ? 'Hide' : 'Show'}</span>
               </summary>
-              <div style={{ ...styles.chartWrapWide, height: platformChartHeight }}>
+              <div style={styles.chartWrapCompact}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={spentPerPlatform}
@@ -591,13 +589,13 @@ export function Dashboard() {
                     <CartesianGrid stroke="rgba(232, 238, 252, 0.08)" />
                     <XAxis
                       dataKey="platform"
-                      tick={{ fill: 'rgba(232, 238, 252, 0.75)', fontSize: 12 }}
+                      tick={{ fill: 'rgba(232, 238, 252, 0.75)', fontSize: 11 }}
                       axisLine={{ stroke: 'rgba(232, 238, 252, 0.18)' }}
                       tickLine={{ stroke: 'rgba(232, 238, 252, 0.18)' }}
                       interval={0}
-                      angle={-18}
+                      angle={-35}
                       textAnchor="end"
-                      height={64}
+                      height={72}
                     />
                     <YAxis
                       tick={{ fill: 'rgba(232, 238, 252, 0.75)', fontSize: 12 }}
@@ -625,7 +623,11 @@ export function Dashboard() {
                 <div style={styles.footerTotalValue}>{formatMoney(totalSpentAllPlatforms)}</div>
               </div>
             </details>
+          </div>
 
+          <div style={{ height: 14 }} />
+
+          <div style={styles.stack}>
             <details
               style={styles.card}
               open={foldOpen.titlesOwnedPerPlatform}
@@ -1191,6 +1193,10 @@ const styles: Record<string, React.CSSProperties> = {
   chartWrapWide: {
     width: '100%',
     height: 340,
+  },
+  chartWrapCompact: {
+    width: '100%',
+    height: 260,
   },
   footerNote: {
     marginTop: 10,
