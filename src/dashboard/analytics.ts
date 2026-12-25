@@ -32,6 +32,10 @@ export type PlatformSummaryRow = {
   inFinalLocation: number
   spent: number
   avgCost: number | null
+  /** Sum of PriceCharting values (USD) for titles that have one. */
+  pcValue: number
+  /** How many titles on this platform have a PriceCharting value. */
+  pcValuedTitles: number
 }
 export type PurchaseYearDiagnostics = {
   totalRows: number
@@ -309,9 +313,16 @@ export function platformSummary(rows: ListingRow[]): PlatformSummaryRow[] {
   const titles = new Map<string, number>()
   const inFinal = new Map<string, number>()
   const spent = new Map<string, number>()
+  const pcValue = new Map<string, number>()
+  const pcValued = new Map<string, number>()
 
   for (const r of rows) {
     const platform = platformFromRow(r)
+    const v = parsePriceToNumber(r.pcValue)
+    if (v != null) {
+      pcValue.set(platform, (pcValue.get(platform) ?? 0) + v)
+      pcValued.set(platform, (pcValued.get(platform) ?? 0) + 1)
+    }
     titles.set(platform, (titles.get(platform) ?? 0) + 1)
     if (isInFinalCollectionLocation(r)) {
       inFinal.set(platform, (inFinal.get(platform) ?? 0) + 1)
@@ -335,6 +346,8 @@ export function platformSummary(rows: ListingRow[]): PlatformSummaryRow[] {
         inFinalLocation: inFinal.get(platform) ?? 0,
         spent: s,
         avgCost: t > 0 ? s / t : null,
+        pcValue: pcValue.get(platform) ?? 0,
+        pcValuedTitles: pcValued.get(platform) ?? 0,
       }
     })
 }

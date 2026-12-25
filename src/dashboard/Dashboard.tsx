@@ -33,7 +33,7 @@ type LoadState =
   | { status: 'loading' }
   | { status: 'ready'; rows: ListingRow[]; errors: string[] }
 
-type PlatformSortKey = 'platform' | 'titles' | 'inBerlin' | 'spent' | 'avgCost'
+type PlatformSortKey = 'platform' | 'titles' | 'inBerlin' | 'spent' | 'avgCost' | 'pcValue'
 type SortDir = 'asc' | 'desc'
 type TabKey = 'collection' | 'maintenance'
 
@@ -194,6 +194,16 @@ export function Dashboard() {
           case 'spent':
             cmp = ra.spent - rb.spent
             break
+          case 'pcValue': {
+            // Platforms with no PriceCharting data sort last in both directions.
+            const aNone = ra.pcValuedTitles === 0
+            const bNone = rb.pcValuedTitles === 0
+            if (aNone && bNone) cmp = 0
+            else if (aNone) return 1
+            else if (bNone) return -1
+            else cmp = ra.pcValue - rb.pcValue
+            break
+          }
           case 'avgCost': {
             const aNull = ra.avgCost == null
             const bNull = rb.avgCost == null
@@ -237,6 +247,15 @@ export function Dashboard() {
     [ownedPerPlatform],
   )
 
+  const totalPcValue = useMemo(
+    () => platformTable.reduce((sum, r) => sum + r.pcValue, 0),
+    [platformTable],
+  )
+  const totalPcValuedTitles = useMemo(
+    () => platformTable.reduce((sum, r) => sum + r.pcValuedTitles, 0),
+    [platformTable],
+  )
+
   const platformChartHeight = useMemo(() => {
     const n = Math.max(spentPerPlatform.length, ownedPerPlatform.length)
     // More platforms need more vertical room for angled labels.
@@ -262,6 +281,23 @@ export function Dashboard() {
               {state.status === 'loading'
                 ? '…'
                 : new Set(rows.filter((r) => r.kind !== 'console').map((r) => r.source)).size}
+            </div>
+          </div>
+          <div
+            style={styles.badge}
+            title={
+              state.status === 'loading'
+                ? undefined
+                : `PriceCharting value of ${totalPcValuedTitles}/${rowsForMetrics.length} titles`
+            }
+          >
+            <div style={styles.badgeLabel}>Total Value</div>
+            <div style={styles.badgeValue}>
+              {state.status === 'loading'
+                ? '…'
+                : totalPcValuedTitles > 0
+                  ? formatUsd(totalPcValue)
+                  : '—'}
             </div>
           </div>
         </div>
@@ -703,6 +739,15 @@ export function Dashboard() {
                           In Final Location {sortGlyph(platformSort, 'inBerlin')}
                         </button>
                       </th>
+                      <th style={styles.thRight}>
+                        <button
+                          type="button"
+                          style={styles.thButtonRight}
+                          onClick={() => toggleSort(setPlatformSort, 'pcValue')}
+                        >
+                          PC Value {sortGlyph(platformSort, 'pcValue')}
+                        </button>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -721,6 +766,16 @@ export function Dashboard() {
                         </td>
                         <td style={styles.tdRight}>
                           {r.inFinalLocation}/{r.titles}
+                        </td>
+                        <td
+                          style={styles.tdRight}
+                          title={
+                            r.pcValuedTitles > 0
+                              ? `${r.pcValuedTitles}/${r.titles} titles valued on PriceCharting`
+                              : 'No PriceCharting values'
+                          }
+                        >
+                          {r.pcValuedTitles > 0 ? formatUsd(r.pcValue) : '—'}
                         </td>
                       </tr>
                     ))}
@@ -944,6 +999,11 @@ function formatMoney(n: number): string {
   if (!Number.isFinite(n)) return '$0'
   return moneyFmt.format(n)
 }
+const usdFmt = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' })
+function formatUsd(n: number): string {
+  if (!Number.isFinite(n)) return usdFmt.format(0)
+  return usdFmt.format(n)
+}
 function formatMoneyTick(n: number): string {
   if (!Number.isFinite(n)) return ''
   if (Math.abs(n) >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
@@ -986,6 +1046,7 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 16,
     alignItems: 'flex-end',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
     marginBottom: 16,
   },
   kicker: {
@@ -1001,6 +1062,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   badges: {
     display: 'flex',
+    flexWrap: 'wrap',
     gap: 12,
   },
   badge: {

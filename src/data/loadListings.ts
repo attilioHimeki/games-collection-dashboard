@@ -1,6 +1,13 @@
 import Papa from 'papaparse'
 import { loadGoogleSheetsSources, type GoogleSheetSource } from './sheetsConfig'
-import { REQUIRED_COLUMNS, type ListingKind, type ListingRow, type RequiredColumn } from './types'
+import {
+  OPTIONAL_COLUMNS,
+  REQUIRED_COLUMNS,
+  type ListingKind,
+  type ListingRow,
+  type OptionalColumn,
+  type RequiredColumn,
+} from './types'
 
 export type LoadResult = {
   rows: ListingRow[]
@@ -59,8 +66,13 @@ function mapRow(
   platform: string,
   kind: ListingKind,
   col: Record<RequiredColumn, string>,
+  optCol: Partial<Record<OptionalColumn, string>>,
 ): ListingRow {
   const get = (k: RequiredColumn) => String(raw[col[k]] ?? '').trim()
+  const getOpt = (k: OptionalColumn) => {
+    const h = optCol[k]
+    return h == null ? '' : String(raw[h] ?? '').trim()
+  }
   return {
     id: get('ID'),
     title: get('Title'),
@@ -75,6 +87,8 @@ function mapRow(
     source,
     platform,
     kind,
+    pcValue: getOpt('PC Value'),
+    pcLastChecked: getOpt('PC Last Checked'),
   }
 }
 
@@ -147,6 +161,11 @@ export async function loadListingsOnce(): Promise<LoadResult> {
           const col = Object.fromEntries(
             REQUIRED_COLUMNS.map((c) => [c, headerLookup.get(normalizeHeaderKey(c)) ?? c]),
           ) as Record<RequiredColumn, string>
+          const optCol: Partial<Record<OptionalColumn, string>> = {}
+          for (const c of OPTIONAL_COLUMNS) {
+            const h = headerLookup.get(normalizeHeaderKey(c))
+            if (h != null) optCol[c] = h
+          }
 
           if (parsed.errors?.length) {
             for (const e of parsed.errors) {
@@ -159,7 +178,7 @@ export async function loadListingsOnce(): Promise<LoadResult> {
             // Ignore completely empty rows.
             const hasAny = Object.values(r).some((v) => String(v ?? '').trim() !== '')
             if (!hasAny) continue
-            rows.push(mapRow(r, label, platform, kind, col))
+            rows.push(mapRow(r, label, platform, kind, col, optCol))
             added++
           }
           report.rowCount = added

@@ -14,6 +14,10 @@ export type ListingRow = {
   source: string
   platform: string
   kind: ListingKind
+  /** PriceCharting.com value in USD (optional column "PC Value"; empty when absent). */
+  pcValue: string
+  /** Date the PriceCharting value was last checked (optional column "PC Last Checked"). */
+  pcLastChecked: string
 }
 
 export const REQUIRED_COLUMNS = [
@@ -28,6 +32,11 @@ export const REQUIRED_COLUMNS = [
   'Location',
   'Last Seen',
 ] as const
+
+/** Columns read when present; sheets without them still load. */
+export const OPTIONAL_COLUMNS = ['PC Value', 'PC Last Checked'] as const
+
+export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]
 
 export type RequiredColumn = (typeof REQUIRED_COLUMNS)[number]
 
