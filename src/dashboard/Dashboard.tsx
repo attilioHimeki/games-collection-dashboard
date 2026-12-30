@@ -17,6 +17,7 @@ import { loadListingsOnce } from '../data/loadListings'
 import {
   lastSeenMaintenance,
   moneySpentPerPlatform,
+  mostValuableTitles,
   moneySpentPerYearByKind,
   platformSummary,
   isBlankLocation,
@@ -49,6 +50,7 @@ type FoldSectionKey =
   | 'moneyPerPlatform'
   | 'titlesOwnedPerPlatform'
   | 'platformSummary'
+  | 'mostValuable'
   | 'popularSeries'
   | 'lastSeenMaintenance'
   | 'quickChecks'
@@ -60,6 +62,7 @@ const initialFoldOpen: Record<FoldSectionKey, boolean> = {
   moneyPerPlatform: true,
   titlesOwnedPerPlatform: true,
   platformSummary: true,
+  mostValuable: true,
   popularSeries: true,
   lastSeenMaintenance: true,
   quickChecks: true,
@@ -136,6 +139,7 @@ export function Dashboard() {
   const spentPerPlatform = useMemo(() => moneySpentPerPlatform(rowsForMetrics), [rowsForMetrics])
   const ownedPerPlatform = useMemo(() => titlesOwnedPerPlatform(rowsForMetrics), [rowsForMetrics])
   const platformTable = useMemo(() => platformSummary(rowsForMetrics), [rowsForMetrics])
+  const topValuable = useMemo(() => mostValuableTitles(rowsForMetrics, 10), [rowsForMetrics])
   const yearDiag = useMemo(() => purchaseYearDiagnostics(rowsForMetrics), [rowsForMetrics])
   const byLocation = useMemo(() => titlesByLocation(rows), [rows])
   const ownedBySeriesWithTitles = useMemo(
@@ -788,6 +792,50 @@ export function Dashboard() {
 
             <details
               style={styles.card}
+              open={foldOpen.mostValuable}
+              onToggle={onFoldToggle('mostValuable')}
+            >
+              <summary style={styles.summary}>
+                <span style={styles.cardTitle}>Top 10 most valuable games</span>
+                <span style={styles.summaryHint}>{foldOpen.mostValuable ? 'Hide' : 'Show'}</span>
+              </summary>
+              {topValuable.length === 0 ? (
+                <div style={styles.overlayEmpty}>No titles have a PriceCharting value yet.</div>
+              ) : (
+                <div style={styles.tableWrap}>
+                  <table style={styles.table}>
+                    <thead>
+                      <tr>
+                        <th style={styles.thRight}>#</th>
+                        <th style={styles.th}>Title</th>
+                        <th style={styles.th}>Platform</th>
+                        <th style={styles.thRight}>Paid</th>
+                        <th style={styles.thRight}>PC Value</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {topValuable.map((r, idx) => (
+                        <tr key={`${r.title}-${r.platform}-${idx}`}>
+                          <td style={{ ...styles.tdRight, ...styles.rankCell }}>{idx + 1}</td>
+                          <td style={styles.tdWrap}>{r.title || '—'}</td>
+                          <td style={styles.td}>
+                            <div style={styles.platformCell}>
+                              <PlatformIcon platform={r.platform} />
+                              <span>{r.platform}</span>
+                            </div>
+                          </td>
+                          <td style={styles.tdRight}>{r.paid == null ? '—' : formatMoney(r.paid)}</td>
+                          <td style={{ ...styles.tdRight, ...styles.valueCell }}>{formatUsd(r.pcValue)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </details>
+
+            <details
+              style={styles.card}
               open={foldOpen.popularSeries}
               onToggle={onFoldToggle('popularSeries')}
             >
@@ -1281,6 +1329,20 @@ const styles: Record<string, React.CSSProperties> = {
     textAlign: 'right',
     whiteSpace: 'nowrap',
     lineHeight: 1.35,
+  },
+  tdWrap: {
+    fontSize: 13,
+    padding: '14px 18px',
+    borderBottom: '1px solid rgba(232, 238, 252, 0.06)',
+    lineHeight: 1.35,
+    minWidth: 160,
+  },
+  rankCell: {
+    width: 1,
+    color: 'rgba(232, 238, 252, 0.55)',
+  },
+  valueCell: {
+    fontWeight: 700,
   },
   platformCell: {
     display: 'flex',

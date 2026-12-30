@@ -352,6 +352,36 @@ export function platformSummary(rows: ListingRow[]): PlatformSummaryRow[] {
     })
 }
 
+export type MostValuableTitleRow = {
+  title: string
+  platform: string
+  /** PriceCharting value in USD. */
+  pcValue: number
+  /** Purchase price (EUR), when recorded. */
+  paid: number | null
+}
+
+/** Titles with the highest PriceCharting value, most valuable first. Rows without a value are skipped. */
+export function mostValuableTitles(rows: ListingRow[], limit = 10): MostValuableTitleRow[] {
+  const valued: MostValuableTitleRow[] = []
+  for (const r of rows) {
+    const v = parsePriceToNumber(r.pcValue)
+    if (v == null) continue
+    valued.push({
+      title: r.title,
+      platform: platformFromRow(r),
+      pcValue: v,
+      paid: parsePriceToNumber(r.price),
+    })
+  }
+  return valued
+    .sort(
+      (a, b) =>
+        b.pcValue - a.pcValue || a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }),
+    )
+    .slice(0, limit)
+}
+
 export function purchaseYearDiagnostics(rows: ListingRow[]): PurchaseYearDiagnostics {
   const totalRows = rows.length
   let parsedRows = 0
