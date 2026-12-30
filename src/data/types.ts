@@ -12,6 +12,10 @@ export type ListingRow = {
   location: string
   lastSeen: string
   source: string
+  /**
+   * Platform the row belongs to: the sheet tab name, unless the row has a non-empty
+   * "Platform" column (used by the Consoles tab to tie each console to a games platform).
+   */
   platform: string
   kind: ListingKind
   /** PriceCharting.com value in USD (optional column "PC Value"; empty when absent). */
@@ -34,7 +38,7 @@ export const REQUIRED_COLUMNS = [
 ] as const
 
 /** Columns read when present; sheets without them still load. */
-export const OPTIONAL_COLUMNS = ['PC Value', 'PC Last Checked'] as const
+export const OPTIONAL_COLUMNS = ['PC Value', 'PC Last Checked', 'Platform'] as const
 
 export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]
 

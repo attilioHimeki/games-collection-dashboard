@@ -37,7 +37,12 @@ function sourcePlatform(src: GoogleSheetSource): string {
 }
 
 function toCsvUrl(src: GoogleSheetSource): string {
-  // gviz endpoint works well for public/accessible sheets.
+  if (src.gid != null) {
+    // Plain export: returns every cell as displayed (gviz drops cells of a "minority" type).
+    const params = new URLSearchParams({ format: 'csv', gid: src.gid })
+    return `https://docs.google.com/spreadsheets/d/${encodeURIComponent(src.spreadsheetId)}/export?${params.toString()}`
+  }
+  // gviz fallback: addressable by tab name, but may blank mixed-type cells.
   const base = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(src.spreadsheetId)}/gviz/tq`
   const params = new URLSearchParams({ tqx: 'out:csv' })
   if (src.sheetName) params.set('sheet', src.sheetName)
@@ -85,7 +90,7 @@ function mapRow(
     location: get('Location'),
     lastSeen: get('Last Seen'),
     source,
-    platform,
+    platform: getOpt('Platform') || platform,
     kind,
     pcValue: getOpt('PC Value'),
     pcLastChecked: getOpt('PC Last Checked'),

@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "update-fx": "node scripts/update-fx-rates.mjs"
   },
   "dependencies": {
     "papaparse": "^5.5.3",

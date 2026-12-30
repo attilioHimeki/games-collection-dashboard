@@ -12,6 +12,13 @@ export type GoogleSheetSource = {
    */
   sheetName?: string
   /**
+   * Optional numeric tab id (the `gid=` in the sheet URL). When set, the tab is loaded via
+   * the plain CSV export, which keeps every cell as displayed. Without it, the gviz endpoint
+   * is used, which blanks cells that don't match the column's inferred type (e.g. a £ price
+   * in a € currency column).
+   */
+  gid?: string
+  /**
    * Optional label used in logs/errors.
    */
   label?: string
@@ -56,6 +63,13 @@ function parseGoogleSheetSources(raw: unknown): GoogleSheetSource[] {
     const spreadsheetId = o.spreadsheetId.trim()
     const sheetName = typeof o.sheetName === 'string' ? o.sheetName : undefined
     const label = typeof o.label === 'string' ? o.label : undefined
+    let gid: string | undefined
+    if (typeof o.gid === 'number' || typeof o.gid === 'string') {
+      gid = String(o.gid).trim()
+      if (!/^\d+$/.test(gid)) {
+        throw new Error(`google-sheets-sources.json: entry ${i} has invalid gid "${gid}"`)
+      }
+    }
     let kind: ListingKind | undefined
     if (typeof o.kind === 'string') {
       if (o.kind === 'game' || o.kind === 'console') {
@@ -66,7 +80,7 @@ function parseGoogleSheetSources(raw: unknown): GoogleSheetSource[] {
         )
       }
     }
-    out.push({ spreadsheetId, sheetName, label, kind })
+    out.push({ spreadsheetId, sheetName, gid, label, kind })
   }
   return out
 }

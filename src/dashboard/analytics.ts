@@ -1,9 +1,15 @@
 import type { ListingRow } from '../data/types'
+import { EUR_PER_UNIT_BY_MONTH, FX_CURRENCIES, type FxCurrency } from '../data/fxRates'
 
 export type PurchasesPerYearPoint = { year: string; count: number }
 export type MoneyPerYearPoint = { year: number; amount: number }
 export type MoneyPerYearByKindPoint = { year: string; games: number; consoles: number }
-export type MoneyPerPlatformPoint = { platform: string; amount: number }
+export type MoneyPerPlatformPoint = {
+  platform: string
+  games: number
+  consoles: number
+  amount: number
+}
 export type CountPerPlatformPoint = { platform: string; count: number }
 /** Recharts pie: `name` + `value` */
 export type CountPerLocationPoint = { name: string; value: number }
@@ -90,11 +96,11 @@ function parsePurchaseYear(raw: string): number | null {
   const iso = s.match(/^(\d{4})[-/.]\d{1,2}[-/.]\d{1,2}/)
   if (iso) return normalizeYear(Number(iso[1]))
 
-  // US-ish: 4/16/2026, 04-16-2026
+  // Day-first: 16/4/2026, 16-04-2026
   const us = s.match(/^\d{1,2}[-/]\d{1,2}[-/](\d{4})$/)
   if (us) return normalizeYear(Number(us[1]))
 
-  // Two-digit year: 4/16/25, 04-16-25
+  // Day-first, two-digit year: 16/4/25, 16-04-25
   const us2 = s.match(/^\d{1,2}[-/]\d{1,2}[-/](\d{2})$/)
   if (us2) return normalizeYear(expandTwoDigitYear(Number(us2[1])))
 
@@ -123,17 +129,16 @@ function parseFullDate(raw: string): Date | null {
     if (!Number.isNaN(dt.getTime())) return dt
   }
 
-  const us = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/)
-  if (us) {
-    const dt = new Date(Number(us[3]), Number(us[1]) - 1, Number(us[2]))
-    if (!Number.isNaN(dt.getTime())) return dt
-  }
-
-  const us2 = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2})$/)
-  if (us2) {
-    const y = expandTwoDigitYear(Number(us2[3]))
-    const dt = new Date(y, Number(us2[1]) - 1, Number(us2[2]))
-    if (!Number.isNaN(dt.getTime())) return dt
+  // Sheets use day-first dates: DD/MM/YY or DD/MM/YYYY.
+  const dmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2}|\d{4})$/)
+  if (dmy) {
+    const day = Number(dmy[1])
+    const month = Number(dmy[2])
+    const y = dmy[3].length === 2 ? expandTwoDigitYear(Number(dmy[3])) : Number(dmy[3])
+    const dt = new Date(y, month - 1, day)
+    // Reject impossible dates (e.g. 31/2/24) instead of letting Date roll them over.
+    if (dt.getFullYear() === y && dt.getMonth() === month - 1 && dt.getDate() === day) return dt
+    return null
   }
 
   const yr = s.match(/^(\d{4})$/)
@@ -202,6 +207,7 @@ export function purchasesPerYear(rows: ListingRow[]): PurchasesPerYearPoint[] {
   return points
 }
 
+/** Parses the number in a money string, ignoring any currency symbol or code. */
 function parsePriceToNumber(raw: string): number | null {
   const s = raw.trim()
   if (!s) return null
@@ -213,13 +219,80 @@ function parsePriceToNumber(raw: string): number | null {
   const hasDot = normalized.includes('.')
   const hasComma = normalized.includes(',')
   if (hasDot && hasComma) {
-    normalized = normalized.replace(/,/g, '')
+    // Whichever separator comes last is the decimal one ("€3.508,06" vs "$3,508.06").
+    if (normalized.lastIndexOf(',') > normalized.lastIndexOf('.')) {
+      normalized = normalized.replace(/\./g, '').replace(',', '.')
+    } else {
+      normalized = normalized.replace(/,/g, '')
+    }
   } else if (!hasDot && hasComma) {
     normalized = normalized.replace(',', '.')
+  } else if (hasDot && /^-?\d{1,3}(\.\d{3})+$/.test(normalized)) {
+    // Dot as thousands separator only ("¥5.216"): the sheets use a comma for decimals.
+    normalized = normalized.replace(/\./g, '')
   }
 
   const n = Number(normalized)
   return Number.isFinite(n) ? n : null
+}
+
+const CURRENCY_SYMBOLS: Record<string, FxCurrency | 'EUR'> = {
+  '€': 'EUR',
+  '£': 'GBP',
+  $: 'USD',
+  '¥': 'JPY',
+}
+
+/** Currency of a money string: a symbol (€ £ $ ¥) or an ISO code (e.g. "HKD238"). Defaults to EUR. */
+function priceCurrency(raw: string): FxCurrency | 'EUR' | null {
+  const code = raw.toUpperCase().match(/[A-Z]{3}/)?.[0]
+  if (code) {
+    if (code === 'EUR') return 'EUR'
+    return (FX_CURRENCIES as readonly string[]).includes(code) ? (code as FxCurrency) : null
+  }
+  for (const [sym, cur] of Object.entries(CURRENCY_SYMBOLS)) {
+    if (raw.includes(sym)) return cur
+  }
+  return 'EUR'
+}
+
+/** "YYYY-MM" of a purchase date (DD/MM/YY), or null. */
+function purchaseMonth(raw: string): string | null {
+  const d = parseFullDate(raw)
+  return d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` : null
+}
+
+/**
+ * EUR rate for `month`: that month's average if known, else the nearest month on record
+ * (earliest for older dates, latest for newer or missing dates).
+ */
+function eurPerUnit(currency: FxCurrency, month: string | null): number {
+  const table = EUR_PER_UNIT_BY_MONTH[currency]
+  if (month && table[month] != null) return table[month]
+  const months = Object.keys(table)
+  if (month && month < months[0]) return table[months[0]]
+  return table[months[months.length - 1]]
+}
+
+const warnedCurrencies = new Set<string>()
+
+/**
+ * Purchase price in EUR. Non-EUR prices are converted at the average rate of the purchase
+ * month. Non-numeric prices ("Gift", "Bundle", ...) and unknown currencies give null.
+ */
+export function priceInEur(row: Pick<ListingRow, 'price' | 'purchaseDate'>): number | null {
+  const n = parsePriceToNumber(row.price)
+  if (n == null) return null
+  const currency = priceCurrency(row.price)
+  if (currency == null) {
+    if (!warnedCurrencies.has(row.price)) {
+      warnedCurrencies.add(row.price)
+      console.warn(`[prices] unknown currency in "${row.price}", ignored`)
+    }
+    return null
+  }
+  if (currency === 'EUR') return n
+  return n * eurPerUnit(currency, purchaseMonth(row.purchaseDate))
 }
 
 export function platformFromRow(row: ListingRow): string {
@@ -231,7 +304,7 @@ export function moneySpentPerYear(rows: ListingRow[]): MoneyPerYearPoint[] {
   for (const r of rows) {
     const y = parsePurchaseYear(r.purchaseDate)
     if (y == null) continue
-    const p = parsePriceToNumber(r.price)
+    const p = priceInEur(r)
     if (p == null) continue
     totals.set(y, (totals.get(y) ?? 0) + p)
   }
@@ -246,7 +319,7 @@ export function moneySpentPerYearByKind(rows: ListingRow[]): MoneyPerYearByKindP
   let noDateGames = 0
   let noDateConsoles = 0
   for (const r of rows) {
-    const p = parsePriceToNumber(r.price)
+    const p = priceInEur(r)
     if (p == null) continue
     const y = parsePurchaseYear(r.purchaseDate)
     if (y == null) {
@@ -274,16 +347,29 @@ export function moneySpentPerYearByKind(rows: ListingRow[]): MoneyPerYearByKindP
 }
 
 export function moneySpentPerPlatform(rows: ListingRow[]): MoneyPerPlatformPoint[] {
-  const totals = new Map<string, number>()
+  // Console rows name their platform via the "Platform" column; match it to the games
+  // platform names case-insensitively so both land in the same bar.
+  const canonical = new Map<string, string>()
   for (const r of rows) {
-    const platform = platformFromRow(r)
-    const p = parsePriceToNumber(r.price)
+    if (r.kind === 'console') continue
+    const name = platformFromRow(r)
+    const key = name.trim().toLowerCase()
+    if (!canonical.has(key)) canonical.set(key, name)
+  }
+  const totals = new Map<string, { games: number; consoles: number }>()
+  for (const r of rows) {
+    const p = priceInEur(r)
     if (p == null) continue
-    totals.set(platform, (totals.get(platform) ?? 0) + p)
+    const raw = platformFromRow(r)
+    const platform = canonical.get(raw.trim().toLowerCase()) ?? raw
+    const t = totals.get(platform) ?? { games: 0, consoles: 0 }
+    if (r.kind === 'console') t.consoles += p
+    else t.games += p
+    totals.set(platform, t)
   }
   return [...totals.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([platform, amount]) => ({ platform, amount }))
+    .map(([platform, t]) => ({ platform, ...t, amount: t.games + t.consoles }))
+    .sort((a, b) => b.amount - a.amount)
 }
 
 export function titlesOwnedPerPlatform(rows: ListingRow[]): CountPerPlatformPoint[] {
@@ -328,7 +414,7 @@ export function platformSummary(rows: ListingRow[]): PlatformSummaryRow[] {
       inFinal.set(platform, (inFinal.get(platform) ?? 0) + 1)
     }
 
-    const p = parsePriceToNumber(r.price)
+    const p = priceInEur(r)
     if (p != null) {
       spent.set(platform, (spent.get(platform) ?? 0) + p)
     }
@@ -371,7 +457,7 @@ export function mostValuableTitles(rows: ListingRow[], limit = 10): MostValuable
       title: r.title,
       platform: platformFromRow(r),
       pcValue: v,
-      paid: parsePriceToNumber(r.price),
+      paid: priceInEur(r),
     })
   }
   return valued

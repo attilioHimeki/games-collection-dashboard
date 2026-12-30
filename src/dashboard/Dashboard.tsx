@@ -136,7 +136,10 @@ export function Dashboard() {
     () => moneySpentPerYearByKind(rowsForSpendByKind),
     [rowsForSpendByKind],
   )
-  const spentPerPlatform = useMemo(() => moneySpentPerPlatform(rowsForMetrics), [rowsForMetrics])
+  const spentPerPlatform = useMemo(
+    () => moneySpentPerPlatform(rowsForSpendByKind),
+    [rowsForSpendByKind],
+  )
   const ownedPerPlatform = useMemo(() => titlesOwnedPerPlatform(rowsForMetrics), [rowsForMetrics])
   const platformTable = useMemo(() => platformSummary(rowsForMetrics), [rowsForMetrics])
   const topValuable = useMemo(() => mostValuableTitles(rowsForMetrics, 10), [rowsForMetrics])
@@ -616,9 +619,31 @@ export function Dashboard() {
                       }}
                       labelStyle={{ color: 'rgba(232, 238, 252, 0.8)' }}
                       cursor={{ fill: 'rgba(232, 238, 252, 0.06)' }}
-                      formatter={(value) => [formatMoney(Number(value)), 'Spent']}
+                      formatter={(value, name) => [formatMoney(Number(value)), String(name)]}
                     />
-                    <Bar dataKey="amount" fill="#ff6b9a" radius={[10, 10, 2, 2]} />
+                    <Legend
+                      verticalAlign="top"
+                      height={28}
+                      formatter={(value) => (
+                        <span style={{ color: 'rgba(232, 238, 252, 0.82)', fontSize: 12 }}>
+                          {value}
+                        </span>
+                      )}
+                    />
+                    <Bar
+                      dataKey="games"
+                      name="Games"
+                      stackId="spend"
+                      fill="#ff6b9a"
+                      radius={[0, 0, 2, 2]}
+                    />
+                    <Bar
+                      dataKey="consoles"
+                      name="Consoles"
+                      stackId="spend"
+                      fill="#ffb454"
+                      radius={[10, 10, 0, 0]}
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -1046,7 +1071,7 @@ function MagnifierIcon() {
 
 const moneyFmt = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'EUR' })
 function formatMoney(n: number): string {
-  if (!Number.isFinite(n)) return '$0'
+  if (!Number.isFinite(n)) return moneyFmt.format(0)
   return moneyFmt.format(n)
 }
 const usdFmt = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' })
